@@ -1,0 +1,3 @@
+# Shared dataset acquisition, weight acquisition and NumPy utilities
+# Python 3.10-3.13; urllib, sqlite3 and CSV support come with Python
+numpy==2.2.6
