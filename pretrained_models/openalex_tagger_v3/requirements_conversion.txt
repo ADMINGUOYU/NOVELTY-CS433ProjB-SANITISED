@@ -1,0 +1,5 @@
+# Optional local SavedModel conversion
+# include `requirements.txt` first
+-r requirements.txt
+# CPU conversion baseline for Linux / Python 3.10-3.13, compatible with the shared NumPy pin
+tensorflow-cpu==2.20.0
