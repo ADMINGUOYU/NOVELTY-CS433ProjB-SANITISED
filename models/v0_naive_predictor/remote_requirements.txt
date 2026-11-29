@@ -1,0 +1,3 @@
+# Independent remote dependency list:
+# do not include the project's global requirements.
+numpy==2.2.6

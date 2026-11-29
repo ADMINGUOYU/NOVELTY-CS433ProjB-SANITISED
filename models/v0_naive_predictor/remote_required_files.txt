@@ -1,0 +1,11 @@
+# Repository-relative code and reference fixtures; pipeline.py explicitly adds run-specific assets
+README.md
+requirements.txt
+.gitignore
+dataset
+utility
+models/__init__.py
+models/ML
+models/v0_naive_predictor
+data/data_reference
+pretrained_models

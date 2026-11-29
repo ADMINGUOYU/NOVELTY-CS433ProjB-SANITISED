@@ -1,0 +1,3 @@
+# Local model dependencies extend the shared project requirements
+-r ../../requirements.txt
+# No additional local inference dependencies for v0
