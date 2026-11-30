@@ -10,14 +10,19 @@ import json
 import re
 from pathlib import Path
 import numpy as np
-from models.v0_naive_predictor.modules.openalex_tagger_v3.numpy_graph import NumpyGraph
 from utility.packer import file_digest
 
 
 # [Class] Encoder
 class Encoder:
     # [Function] Initialise model state
-    def __init__(self, assets: str | Path) -> None:
+    def __init__(self,
+                 assets: str | Path,
+                 backend: str = 'numpy',
+                 device: str = '/GPU:0' # not read if backend is 'numpy'
+        ) -> None:
+
+        # Assets -> model files
         self.assets = Path(assets)
         # Validate converted assets before loading the inference graph
         evidence = json.loads((self.assets / 'verification.json').read_text())
@@ -32,7 +37,17 @@ class Encoder:
             candidate = (self.assets / name).resolve()
             if self.assets.resolve() not in candidate.parents or file_digest(candidate) != digest:
                 raise ValueError('Converted tagger asset verification failed.')
-        self.graph = NumpyGraph(self.assets)
+        
+        # Import TensorFlow if chosen
+        if backend == 'tensorflow':
+            from models.v0_naive_predictor.modules.openalex_tagger_v3.tensorflow_graph import TensorFlowGraph
+            self.graph = TensorFlowGraph(self.assets, device = device)
+        elif backend == 'numpy':
+            from models.v0_naive_predictor.modules.openalex_tagger_v3.numpy_graph import NumpyGraph
+            self.graph = NumpyGraph(self.assets)
+        else:
+            raise ValueError(f'Unknown encoder backend: {backend}')
+        
         self.vocabulary = json.loads((self.assets / 'vocabulary.json').read_text())
         self.preprocessing = self.graph.manifest['preprocessing']
         self.dimension = 1024

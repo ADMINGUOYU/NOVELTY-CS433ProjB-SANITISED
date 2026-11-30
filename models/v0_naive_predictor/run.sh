@@ -6,17 +6,22 @@ set -euo pipefail
 
 # [SETUP] ====================================
 PYTHON="python3"
-NUM_THREADS="8"
 ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)"
 REQUIREMENTS="./models/v0_naive_predictor/requirements.txt"
-DEPENDENCY_WHEELHOUSE="./wheelhouse"
 CORPUS="./data/openalex_dataset/works.csv"
 ENCODER_ASSETS="./data/openalex_tagger_v3/converted"
 RESULTS_ROOT="./results"
 TOP_K="20"
 DECAY_PER_YEAR="0.1"
-BATCH_SIZE="8"
+# local (current) settings
+DEVICE="/GPU:0"
+BATCH_SIZE="32"
 CHUNK_SIZE="256"
+# remote (copied) settings
+REMOTE_BATCH_SIZE="8"
+REMOTE_CHUNK_SIZE="256"
+# Optional [local] TensorFlow wheels
+DEPENDENCY_WHEELHOUSE=""
 # Optional wheel source and target
 # empty values use the current platform and Python
 WHEELHOUSE=""
@@ -28,11 +33,14 @@ TARGET_ABI=""
 
 cd "$ROOT"
 
-export NUM_THREADS
-export OPENBLAS_NUM_THREADS="$NUM_THREADS" OMP_NUM_THREADS="$NUM_THREADS" MKL_NUM_THREADS="$NUM_THREADS"
 export PYTHON PYTHONNOUSERSITE=1
 
-# Install dependencies from bundled wheels when available
+# In case you need to remove existing TensorFlow packages
+# if [ -x "$ROOT/.venv/bin/python" ] && "$ROOT/.venv/bin/python" -m pip show tensorflow-cpu >/dev/null 2>&1; then
+#     "$ROOT/.venv/bin/python" -m pip uninstall -y tensorflow-cpu tensorflow
+# fi
+
+# Install dependencies
 if [ -d "$DEPENDENCY_WHEELHOUSE" ]; then
     bash utility/environment_helper.sh install "$REQUIREMENTS" "$DEPENDENCY_WHEELHOUSE"
 else
@@ -41,6 +49,7 @@ fi
 
 # build arguments
 OPTIONS=(--corpus "$CORPUS" --encoder-assets "$ENCODER_ASSETS" --results-root "$RESULTS_ROOT"
+         --device "$DEVICE" --remote-batch-size "$REMOTE_BATCH_SIZE" --remote-chunk-size "$REMOTE_CHUNK_SIZE"
          --top-k "$TOP_K" --decay-per-year "$DECAY_PER_YEAR" --batch-size "$BATCH_SIZE" --chunk-size "$CHUNK_SIZE")
 [ -z "$WHEELHOUSE" ] || OPTIONS+=(--wheelhouse "$WHEELHOUSE")
 [ -z "$TARGET_PLATFORM" ] || OPTIONS+=(--target-platform "$TARGET_PLATFORM")

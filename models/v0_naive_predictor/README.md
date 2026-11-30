@@ -6,6 +6,14 @@ _Just a demonstration network (for model setup and remote execution)_
 
 Run from the project root on Linux with Python 3.10-3.13 and venv support. First acquire the public corpus and convert the tagger weights; see [OpenAlex tagger V3](../../pretrained_models/openalex_tagger_v3/README.md).
 
+> [!IMPORTANT]
+> Local pipeline uses TensorFlow GPU version (using CUDA version 12.6) \
+> If you already installed tensorflow CPU version (`tensorflow-cpu`) you might need to uninstall it first.
+
+> [!NOTE]
+> `BATCH_SIZE` is local batch size, `CHUNK_SIZE` is local chunk size. \
+> `REMOTE_BATCH_SIZE` and `REMOTE_CHUNK_SIZE` configure the copied remote run independently.
+
 ```bash
 bash models/v0_naive_predictor/run.sh
 ```
@@ -34,6 +42,7 @@ Each remote run saves `predictions.csv`, `neighbours.jsonl`, `metrics.json` and 
 ## Checks
 
 ```bash
+python -m models.v0_naive_predictor.tests.check_tensorflow
 python -m unittest -v utility.remote_checker.test_core models.v0_naive_predictor.tests.test_core
 OPENBLAS_NUM_THREADS=1 python -m utility.remote_checker.check_memory
 python -m models.v0_naive_predictor.tests.check_bundle --bundle results/v0_naive_predictor/local/run_<id>
