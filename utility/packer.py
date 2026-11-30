@@ -133,15 +133,26 @@ def file_digest(path: Path) -> str:
     return digest.hexdigest()
 
 
-def write_manifest(root: Path) -> None:
-    # Hash only immutable packaged files; future local environments/results are not part of this inventory.
+def write_manifest(root: Path, editable_files: Sequence[str | Path] = ()) -> None:
+    # Callers may mark launchers editable so their setup sections can be configured after copying.
+    editable = {str(Path(name)) for name in editable_files}
+    for name in editable:
+        path = (root / name).resolve()
+        if Path(name).is_absolute() or root.resolve() not in path.parents or not path.is_file():
+            raise ValueError(f'Editable file must exist inside the bundle: {name}')
     files = {str(path.relative_to(root)): file_digest(path)
-             for path in sorted(root.rglob('*')) if path.is_file() and path.name != 'bundle_manifest.json'}
-    (root / 'bundle_manifest.json').write_text(json.dumps({'format': 1, 'sha256': files}, indent = 2) + '\n')
+             for path in sorted(root.rglob('*')) if path.is_file() and path.name != 'bundle_manifest.json'
+             and str(path.relative_to(root)) not in editable}
+    (root / 'bundle_manifest.json').write_text(json.dumps(
+        {'format': 1, 'sha256': files, 'editable_files': sorted(editable)}, indent = 2) + '\n')
 
 
 def verify_manifest(root: Path) -> None:
     manifest = json.loads((root / 'bundle_manifest.json').read_text())
+    for name in manifest.get('editable_files', []):
+        path = (root / name).resolve()
+        if root.resolve() not in path.parents or not path.is_file():
+            raise ValueError(f'Missing editable bundle file: {name}')
     for name, digest in manifest['sha256'].items():
         path = (root / name).resolve()
         if root.resolve() not in path.parents or not path.is_file() or file_digest(path) != digest:

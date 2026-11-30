@@ -14,7 +14,7 @@ For more information, kindly refer to implementation sample: `models/v0_naive_pr
 - Put run management (result folder creating, ...) in `runtime.py` (refer to existing `runtime.py` for examples).
 - Put model-specific encoders, weight adapters and other components (i.e. if you need a data loader / splitter) under `modules/`.
 - Reuse `dataset/`, `utility/` and `models/ML/` for shared functionality.
-- Add `run.sh` and `remote_run.sh` to launch the local and remote pipelines. (as well as experiments, if any).
+- Add `run.sh` and `remote_run.sh` for the local and remote pipelines only.
 - Use `utility/environment_helper.sh` to manage the root `.venv`. Local `requirements.txt` includes `-r ../../requirements.txt`; `remote_requirements.txt` lists remote dependencies independently.
 
 ## Package a local run
@@ -27,7 +27,7 @@ For more information, kindly refer to implementation sample: `models/v0_naive_pr
 ## Add experiments
 
 - Put each experiment in `experiments/<experiment_name>.py` with a matching `.sh` launcher.
-- Let outer `run.sh` or `remote_run.sh` call the experiment script with `--experiment <experiment_name>` OR you can just streamline the whole process.
+- Launch each experiment through its own `.sh` file.
 
 ## Add a dataset / data source
 

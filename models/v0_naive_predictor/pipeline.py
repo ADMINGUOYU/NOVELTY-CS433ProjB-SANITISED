@@ -8,6 +8,7 @@ from __future__ import annotations
 # import libraries
 import argparse
 import platform
+import shlex
 from pathlib import Path
 import time
 from dataset.openalex_dataset.dataset import OpenAlexDataset
@@ -75,14 +76,29 @@ def run(arguments: argparse.Namespace) -> Path:
         database.set_metadata('corpus_sha256', file_digest(corpus_destination))
     write_json(run_path / 'run_config.json', configuration)
     
-    # Keep a reproducible local rebuild invocation alongside the unchanged launchers.
-    (run_path / 'rebuild.sh').write_text(
-        '#!/bin/sh\n# file: rebuild.sh\nset -eu\n'
-        'ROOT=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)\ncd "$ROOT"\n'
-        'exec bash models/v0_naive_predictor/run.sh --corpus data/openalex_dataset/works.csv '
-        + '--encoder-assets data/openalex_tagger_v3/converted '
-        + f'--top-k {arguments.top_k} --decay-per-year {arguments.decay_per_year} '
-        + f'--batch-size {arguments.batch_size} --chunk-size {arguments.chunk_size} "$@"\n')
+    # Keep every rebuild setting in its setup section, using portable paths inside this bundle.
+    rebuild_settings = {'CORPUS': './data/openalex_dataset/works.csv',
+                        'ENCODER_ASSETS': './data/openalex_tagger_v3/converted', 'RESULTS_ROOT': './results',
+                        'REQUIREMENTS': './models/v0_naive_predictor/requirements.txt',
+                        'DEPENDENCY_WHEELHOUSE': './wheelhouse', 'WHEELHOUSE': './wheelhouse',
+                        'TOP_K': arguments.top_k, 'DECAY_PER_YEAR': arguments.decay_per_year,
+                        'BATCH_SIZE': arguments.batch_size, 'CHUNK_SIZE': arguments.chunk_size,
+                        'TARGET_PLATFORM': arguments.target_platform or '',
+                        'TARGET_PYTHON_VERSION': arguments.target_python_version or '',
+                        'TARGET_IMPLEMENTATION': arguments.target_implementation or '',
+                        'TARGET_ABI': arguments.target_abi or ''}
+    # Reuse the local launcher with direct settings, adjusting its root for the bundle top level.
+    rebuild = (root / 'models/v0_naive_predictor/run.sh').read_text()
+    rebuild = rebuild.replace('# file: run.sh', '# file: rebuild.sh')
+    lines = []
+    for line in rebuild.splitlines():
+        name = line.partition('=')[0]
+        if name == 'ROOT':
+            line = 'ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"'
+        elif name in rebuild_settings:
+            line = f'{name}={shlex.quote(str(rebuild_settings[name]))}'
+        lines.append(line)
+    (run_path / 'rebuild.sh').write_text('\n'.join(lines) + '\n')
 
     # [WHEELHOUSE]
     # Resolve compatible wheels centrally, including offline and cross-platform targets
@@ -100,16 +116,18 @@ def run(arguments: argparse.Namespace) -> Path:
     (run_path / 'RUN_ME.md').write_text(
         '# Portable novelty run\n\n'
         'Copy this entire folder. Use Linux with Python/venv matching the bundled wheels.\n\n'
-        '```bash\n'
-        'PYTHON=python3 bash models/v0_naive_predictor/remote_run.sh '
-        '--submissions /path/subs.csv --texts /path/sub_texts.csv\n'
-        '```\n\n'
-        'Set PYTHON to your executable name or path. Dependencies install offline into .venv. '
-        'Outputs are saved under results/. See models/v0_naive_predictor/README.md for details.\n')
+        'Edit the [SETUP] section in models/v0_naive_predictor/remote_run.sh: set PYTHON, '
+        'SUBMISSIONS and TEXTS for the destination machine, then run:\n\n'
+        '```bash\nbash models/v0_naive_predictor/remote_run.sh\n```\n\n'
+        'Dependencies install offline into .venv. Outputs are saved under results/. '
+        'Launcher files are editable; other packaged files remain verified. '
+        'See models/v0_naive_predictor/README.md for details.\n')
     # Mark the bundle complete after packing all required assets
     (run_path / 'INCOMPLETE').unlink()
     write_json(run_path / 'COMPLETE.json', {'public_records': count, 'encoder': encoder_kind})
-    write_manifest(run_path)
+    write_manifest(run_path, editable_files = ['rebuild.sh', 'models/v0_naive_predictor/run.sh',
+                                               'models/v0_naive_predictor/remote_run.sh',
+                                               'models/v0_naive_predictor/experiments/remote_novelty_correlation.sh'])
     log(f'Portable run ready: {run_path}', 'OK')
     return run_path
 

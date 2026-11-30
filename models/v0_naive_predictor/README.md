@@ -7,22 +7,19 @@ _Just a demonstration network (for model setup and remote execution)_
 Run from the project root on Linux with Python 3.10-3.13 and venv support. First acquire the public corpus and convert the tagger weights; see [OpenAlex tagger V3](../../pretrained_models/openalex_tagger_v3/README.md).
 
 ```bash
-PYTHON=python3 bash models/v0_naive_predictor/run.sh --corpus data/openalex_dataset/works.csv
+bash models/v0_naive_predictor/run.sh
 ```
-
-Converted assets default to `data/openalex_tagger_v3/converted/`; override with `--encoder-assets PATH`. The actual tagger conversion still needs implementation and verification before this pipeline can run with real embeddings.
 
 ## Remote execution
 
-Copy the entire completed `results/v0_naive_predictor/local/run_*/` folder, then run inside it:
+Copy the entire completed `results/v0_naive_predictor/local/run_*/` folder.
 
 ```bash
-PYTHON=python3 bash models/v0_naive_predictor/remote_run.sh --submissions /private/subs.csv --texts /private/sub_texts.csv
+bash models/v0_naive_predictor/remote_run.sh
 ```
 
-Set `PYTHON=python` or a full executable path if needed. The launcher creates `.venv` and installs offline from `wheelhouse/`. Wheels must match the destination CPU and Python version. For a different target, use the local pipeline's `--target-platform`, `--target-python-version`, `--target-implementation` and `--target-abi` options. Use `--wheelhouse PATH` to build from existing wheels.
-
-The bundle preserves repository paths. Private submissions are read locally and never added to the public database. The default memory cap is 2 GiB; the actual tagger still needs measurement under this limit.
+> [!NOTE]
+> To run an experiment separately, launch its `.sh` file directly.
 
 ## Score and results
 
