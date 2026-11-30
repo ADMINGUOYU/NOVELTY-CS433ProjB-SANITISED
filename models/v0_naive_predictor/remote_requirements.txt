@@ -1,3 +1,7 @@
 # Independent remote dependency list:
 # do not include the project's global requirements.
 numpy==2.2.6
+
+# Remote submission embedding correlation experiment
+matplotlib==3.10.8
+scipy==1.15.3
