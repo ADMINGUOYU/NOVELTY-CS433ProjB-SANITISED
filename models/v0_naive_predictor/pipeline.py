@@ -7,11 +7,6 @@ from __future__ import annotations
 
 # import libraries
 import argparse
-import os
-
-# Keep direct module invocation as memory-bounded as the shell launchers, before NumPy imports.
-for thread_variable in ['OPENBLAS_NUM_THREADS', 'OMP_NUM_THREADS', 'MKL_NUM_THREADS']:
-    os.environ[thread_variable] = '1'
 import platform
 from pathlib import Path
 import time
