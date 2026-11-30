@@ -1,5 +1,5 @@
 # file: packer.py
-# Caller-directed file copying and portable bundle integrity checks
+# Portable run packaging, dependency wheels and bundle integrity checks
 # to check packed bundle, run `python -m utility.packer`
 # NOTE: other packing functions are NOT meant to be run directly
 
@@ -10,6 +10,9 @@ from __future__ import annotations
 import hashlib
 import json
 import shutil
+import subprocess
+import sys
+from collections.abc import Sequence
 from pathlib import Path
 
 
@@ -29,6 +32,97 @@ def copy_paths(pairs: list[tuple[Path, Path]]) -> None:
                             ignore = shutil.ignore_patterns('__pycache__', '*.pyc', '.venv', '.git'))
         else:
             shutil.copy2(source, destination)
+
+
+# [Function] Pack files into a run folder using a consistent project layout
+def pack_run(run_dir: str | Path,
+             files: Sequence[str | Path] | str | Path,
+             project_root: str | Path | None = None,
+             remap: dict[str, str | Path] | None = None,
+             optional_files: Sequence[str | Path] = (),
+             preserve_paths: bool = True
+    ) -> None:
+    """
+    Copy a path list or file-list manifest into a run folder.
+
+    Paths are relative to project_root, which defaults to this utility's project.
+    A string or Path in files names a manifest with one project path per line.
+    Remap keys are destination paths inside the run; values are source paths.
+    Optional files are copied only when present. Set preserve_paths to False
+    to use basenames for listed files; explicit remap destinations are unchanged.
+    """
+    root = Path(project_root).resolve() if project_root is not None else Path(__file__).resolve().parents[1]
+    destination_root = Path(run_dir).resolve()
+    if isinstance(files, (str, Path)):
+        manifest = root / files
+        files = [line.strip() for line in manifest.read_text().splitlines()
+                 if line.strip() and not line.lstrip().startswith('#')]
+
+    # Resolve the complete plan before copying, including destination collisions.
+    entries = []
+    for name, optional in [(name, False) for name in files] + [(name, True) for name in optional_files]:
+        relative = Path(name)
+        source = (root / relative).resolve()
+        if relative.is_absolute() or '..' in relative.parts or root not in source.parents:
+            raise ValueError(f'Listed package paths must be inside the project: {name}')
+        if optional and not source.exists():
+            continue
+        entries.append((source, relative if preserve_paths else Path(relative.name)))
+    for destination, name in (remap or {}).items():
+        entries.append(((root / name).resolve(), Path(destination)))
+    pairs = []
+    destinations = set()
+    for source, relative in entries:
+        destination = (destination_root / relative).resolve()
+        if relative.is_absolute() or '..' in relative.parts or destination_root not in destination.parents:
+            raise ValueError(f'Package destination must be inside the run folder: {relative}')
+        if destination in destinations or any(parent in destinations for parent in destination.parents) or any(destination in other.parents for other in destinations):
+            raise ValueError(f'Overlapping package destination: {relative}')
+        if not source.exists():
+            raise FileNotFoundError(source)
+        if source == destination or source in destination.parents:
+            raise ValueError('Cannot copy a path into itself.')
+        destinations.add(destination)
+        pairs.append((source, destination))
+    copy_paths(pairs)
+
+
+# [Function] Download binary dependencies for a portable run
+def build_wheelhouse(run_dir: str | Path,
+                     requirements: str | Path,
+                     source: str | Path | None = None,
+                     target: dict[str, str | None] | None = None,
+                     project_root: str | Path | None = None
+    ) -> Path:
+    """
+    Download wheels using a requirements path relative to the packed run.
+
+    An explicit source, or the project's existing wheelhouse, enables offline
+    downloads. Target keys are platform, python_version, implementation and abi.
+    """
+    root = Path(project_root).resolve() if project_root is not None else Path(__file__).resolve().parents[1]
+    run = Path(run_dir).resolve()
+    requirements_path = (run / requirements).resolve()
+    if run not in requirements_path.parents or not requirements_path.is_file():
+        raise ValueError('Requirements must name a file inside the packed run.')
+    target = target or {}
+    allowed = {'platform', 'python_version', 'implementation', 'abi'}
+    if set(target) - allowed:
+        raise ValueError('Unknown wheel target options: ' + ', '.join(sorted(set(target) - allowed)))
+    available = Path(source).resolve() if source is not None else root / 'wheelhouse'
+    if source is not None and not available.is_dir():
+        raise FileNotFoundError(available)
+    wheelhouse = run / 'wheelhouse'
+    wheelhouse.mkdir(parents = True, exist_ok = True)
+    command = [sys.executable, '-m', 'pip', 'download', '--only-binary=:all:',
+               '--dest', str(wheelhouse), '-r', str(requirements_path)]
+    if available.is_dir():
+        command += ['--no-index', '--find-links', str(available)]
+    for option, value in target.items():
+        if value:
+            command += ['--' + option.replace('_', '-'), value]
+    subprocess.run(command, check = True)
+    return wheelhouse
 
 
 def file_digest(path: Path) -> str:
