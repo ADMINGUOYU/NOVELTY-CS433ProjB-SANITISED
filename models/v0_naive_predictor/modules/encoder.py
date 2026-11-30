@@ -66,7 +66,8 @@ class Encoder:
             vocab = self.vocabulary[field]
             values = []
             for record in records:
-                value = record.get('journal', '') if field == 'journal' else self.preprocessing['doc_type']
+                # Upstream lowercases journal names without removing punctuation
+                value = (record.get('journal') or '').lower() if field == 'journal' else self.preprocessing['doc_type']
                 values.append(vocab.get(value, vocab.get('[UNK]', 1)) if value else vocab.get('[NONE]', 2))
             inputs[tensor] = np.asarray(values, dtype = np.int64)[:, None]
         output = self.graph(inputs, output = self.graph.manifest['embedding_output'])
