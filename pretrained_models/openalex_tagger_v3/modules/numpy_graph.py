@@ -1,31 +1,29 @@
 # file: numpy_graph.py
-# Explicit inference-only NumPy graph operations;
-# This file is supposed to run TensorFlow models with Numpy (with limited capacity)
-# [WARNING] unsupported layers will fail
+# Inference-only NumPy operations for the converted OpenAlex V3 model
 
 # import for type hinting
 from __future__ import annotations
 
 # import libraries
+from collections import Counter
 import json
 from pathlib import Path
 import numpy as np
 
 
-# [Class] NumpyGraph - inference-only NumPy graph operations
+# [Class] NumpyGraph - evaluate an exported inference graph
 class NumpyGraph:
 
     """
-    Inference-only NumPy graph operations;
+    Memory-mapped weights and bounded batches for CPU inference.
     """
 
+    # [Function] Load the generated graph and its weight arrays
     def __init__(self, directory: str | Path) -> None:
-        # loads the model.json (metadata)
         self.directory = Path(directory).resolve()
         self.manifest = json.loads((self.directory / 'model.json').read_text())
         if self.manifest.get('format') != 'numpy_graph_v1':
             raise ValueError('Unsupported converted model format.')
-        # loads the model weights (numpy arrays)
         self.weights = {}
         for name, relative in self.manifest['weights'].items():
             path = (self.directory / relative).resolve()
@@ -33,22 +31,30 @@ class NumpyGraph:
                 raise ValueError('Model weights must remain inside the model folder.')
             self.weights[name] = np.load(path, mmap_mode = 'r', allow_pickle = False)
 
-    # NOTE: The graph must be explicitly exported;
-    # NOTE: unknown operations fail rather than approximate silently
+    # [Function] Evaluate only as far as the requested output
     def __call__(self, inputs: dict[str, np.ndarray], output: str | None = None) -> np.ndarray:
-        # get the target output (the final output node)
         target = output or self.manifest['output']
-        # values -> dictionary of intermediate results (init with inputs)
+        batch_size = len(next(iter(inputs.values())))
+        limit = self.manifest.get('inference_batch_size', batch_size)
+        if batch_size > limit:
+            return np.concatenate([self({name: value[start:start + limit] for name, value in inputs.items()}, target)
+                                   for start in range(0, batch_size, limit)], axis = 0)
+
+        # Release activations after their last consumer; the classifier is skipped for embeddings.
+        names = [node['name'] for node in self.manifest['nodes']]
+        if target not in names:
+            raise ValueError(f'Output node {target!r} is not present in the graph.')
+        nodes = self.manifest['nodes'][:names.index(target) + 1]
+        uses = Counter(key for node in nodes for key in node['inputs'])
         values = dict(inputs)
-        # iterate through the graph nodes in order
-        for node in self.manifest['nodes']:
-            # fetch the node name, operation, and arguments
+        for node in nodes:
             name, operation = node['name'], node['op']
             arguments = [values[key] for key in node['inputs']]
             x = arguments[0]
-            # switch on the operation type
             if operation == 'embedding':
                 result = self.weights[node['weight']][x]
+            elif operation == 'add':
+                result = x + (self.weights[node['weight']] if 'weight' in node else arguments[1])
             elif operation == 'mean':
                 result = x.mean(axis = node['axis'], keepdims = node.get('keepdims', False))
             elif operation == 'flatten':
@@ -58,13 +64,37 @@ class NumpyGraph:
             elif operation == 'dense':
                 result = x @ self.weights[node['weight']]
                 if node.get('bias'):
-                    result = result + self.weights[node['bias']]
+                    result += self.weights[node['bias']]
+            elif operation == 'layer_norm':
+                mean = x.mean(axis = -1, keepdims = True)
+                variance = np.mean(np.square(x - mean), axis = -1, keepdims = True)
+                scale = self.weights[node['gamma']] / np.sqrt(variance + node['epsilon'])
+                result = x * scale + (self.weights[node['beta']] - mean * scale)
+            elif operation == 'attention':
+                # Match Keras multi-head attention: scale queries, softmax over keys, then project.
+                prefix = node['prefix']
+                projections = []
+                for component in ('query', 'key', 'value'):
+                    kernel = self.weights[prefix + '/' + component + '/einsum/Einsum']
+                    bias = self.weights[prefix + '/' + component + '/add']
+                    projections.append(np.einsum('abc,cde->abde', x, kernel, optimize = True) + bias)
+                query, key, value = projections
+                query *= np.float32(node['scale'])
+                scores = np.einsum('aecd,abcd->acbe', key, query, optimize = True)
+                scores -= scores.max(axis = -1, keepdims = True)
+                np.exp(scores, out = scores)
+                scores /= scores.sum(axis = -1, keepdims = True)
+                attended = np.einsum('acbe,aecd->abcd', scores, value, optimize = True)
+                result = np.einsum('abcd,cde->abe', attended,
+                                   self.weights[prefix + '/attention_output/einsum/Einsum'], optimize = True)
+                result += self.weights[prefix + '/attention_output/add']
+                del projections, query, key, value, scores, attended
             elif operation == 'identity':
                 result = x
             else:
-                # Unsupported operation
                 raise NotImplementedError(f'Unsupported NumPy graph operation: {operation}')
-            # apply the activation function if specified
+
+            # Apply only the activation exported for this node.
             activation = node.get('activation', 'linear')
             if activation == 'relu':
                 result = np.maximum(result, 0)
@@ -72,10 +102,11 @@ class NumpyGraph:
                 result = np.exp(-np.logaddexp(0, -result))
             elif activation != 'linear':
                 raise NotImplementedError(f'Unsupported activation: {activation}')
-            # append the result to the values dictionary
             values[name] = result
-            # return at the target output node
+            for key in node['inputs']:
+                uses[key] -= 1
+                if uses[key] == 0:
+                    del values[key]
             if name == target:
                 return np.asarray(result, dtype = np.float32)
-        # error fallback
         raise ValueError(f'Output node {target!r} is not present in the graph.')
