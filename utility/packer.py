@@ -133,6 +133,21 @@ def file_digest(path: Path) -> str:
     return digest.hexdigest()
 
 
+
+# [Function] Select files recursively by extension for a run manifest
+# NOTE: a run manifest is a JSON file with a SHA256 digest of each file
+#       in the run, used to verify integrity after copying
+def files_by_extension(root: str | Path, extension: str) -> list[Path]:
+    """
+    Return sorted paths relative to root, matching an extension such as '.sh'.
+    """
+    root = Path(root)
+    extension = '.' + extension.lstrip('.')
+    # Select files only, including scripts in nested model and utility folders.
+    return sorted(path.relative_to(root) for path in root.rglob('*')
+                  if path.is_file() and path.suffix == extension)
+
+
 def write_manifest(root: Path, editable_files: Sequence[str | Path] = ()) -> None:
     # Callers may mark launchers editable so their setup sections can be configured after copying.
     editable = {str(Path(name)) for name in editable_files}

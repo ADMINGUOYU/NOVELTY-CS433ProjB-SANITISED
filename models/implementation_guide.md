@@ -21,7 +21,8 @@ For more information, kindly refer to implementation sample: `models/v0_naive_pr
 
 - List required project paths in `remote_required_files.txt`. Call `utility.packer.pack_run(run_dir, files, remap = ...)`; it preserves repository-relative paths by default. Remap entries use `{destination_inside_run: source_path}`.
 - Call `build_wheelhouse(run_dir, requirements, ...)` for remote dependency wheels. Match the target Python version, CPU and OS; do not copy `.venv`.
-- Keep configuration and assets at portable paths such as `./data/...`. Generate any model-specific rebuild command in the pipeline and write the bundle manifest after all files are ready.
+- Keep configuration and assets at portable paths such as `./data/...`.
+- Write the bundle manifest after all files are ready (the manifest is a JSON file with a SHA256 digest of each file in the run, to check data integrity; exclude .sh or else using helper function so that configurable files will not cause errors).
 - Save runs under `results/<model_name>/local/` or `remote/` (check `runtime.py` for examples).
 
 ## Add experiments
