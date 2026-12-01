@@ -1,0 +1,4 @@
+# file: requirements_conversion.txt
+# Temporary conversion dependencies on top of the CS433-novelty-nlp Conda environment
+# NOTE: TensorFlow CPU does not install CUDA libraries
+tensorflow-cpu==2.20.0
