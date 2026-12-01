@@ -24,3 +24,14 @@ bash models/novelty_nlp/models/v0_naive_predictor/experiments/novelty_correlatio
 ```bash
 bash models/novelty_nlp/models/v0_naive_predictor/experiments/scoring_comparison.sh
 ```
+
+## Query-only NN experiment
+
+- Predicts PeerRead `ORIGINALITY` from frozen OpenAlex V3 query embeddings. Compares the training-label mean, ridge regression and a small PyTorch MLP. Retrieval and explicit time are not inputs.
+- Reuses `submission_embeddings.npz` from a completed naive predictor run. IDs, labels and the source CSV fingerprint are checked. Configure `SOURCE_RUN` explicitly.
+- Uses three repeats of five-fold, venue-stratified cross-validation. Identical normalised titles remain together. These folds replace PeerRead's tiny original splits and match the scoring experiment's folds with the same seed/settings. Related versions with different titles may remain undetected.
+- Each fold fits centred PCA (32 components), coordinate standardisation and label standardisation on training data only. Ridge uses alpha 100; the MLP has 16 hidden ReLU units, dropout 0.2 and AdamW weight decay 0.01. It trains for 150 fixed full-batch epochs. There is no outer-test tuning or early stopping.
+
+```bash
+bash models/novelty_nlp/models/v0_naive_predictor/experiments/naive_nn_baseline.sh
+```
