@@ -1,0 +1,48 @@
+# file: environment.yml
+# Conda environment for local NLP novelty experiments (Linux x86_64)
+# Experiment package: `models/novelty_nlp`
+name: CS433-novelty-nlp
+channels:
+    - conda-forge
+    - nodefaults
+dependencies:
+    # Python
+    - python=3.12.*
+
+    # Core libraries
+    - numpy>=2.0.0
+    - pandas>=2.2.2
+    - scipy>=1.15.0
+    - scikit-learn>=1.6.0
+    - matplotlib>=3.10.0
+    - tqdm
+
+    # Keep the TensorBoard setuptools workaround in the environment specification
+    - setuptools=81.0.0
+    
+    - pip
+    - pip:
+        # PyTorch and the CUDA wheel index
+        - torch>=2.6.0
+        - torchvision>=0.17.0
+        - torchaudio>=2.6.0
+        - torchmetrics>=0.11.0
+        - --extra-index-url https://download.pytorch.org/whl/cu126
+
+        # ML
+        - transformers==5.1.0
+        - reformer-pytorch
+
+        # Other dependencies
+        - einops
+        - torchinfo
+        - umap-learn
+        - tensorboard
+
+        # Web app provider (Flask)
+        - flask
+
+# Create
+# conda env create -f models/novelty_nlp/environment.yml
+# Remove
+# conda env remove -n CS433-novelty-nlp
