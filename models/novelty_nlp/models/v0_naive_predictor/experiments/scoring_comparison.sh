@@ -7,7 +7,7 @@ set -euo pipefail
 # [SETUP] ====================================
 PYTHON="python"
 ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../../../../.." && pwd)"
-SOURCE_RUN="./results/novelty_nlp/v0_naive_predictor/run_20261201T222555Z_f72889fc"
+SOURCE_RUN="./results/novelty_nlp/v0_naive_predictor/<your run>"
 SUBMISSIONS="./data/novelty_nlp/peerread/submissions.csv"
 RESULTS_ROOT="./results"
 DECAY_PER_YEAR="0.1"
