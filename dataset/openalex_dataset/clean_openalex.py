@@ -35,6 +35,7 @@ BOILERPLATE = [re.compile(pattern, re.I) for pattern in (
     r'[^.]*\bavailable (?:at|from|online at) https?://\S+\s*\.?',  # "The online appendix is available at https://..."
     r'(?:Research|Managerial) Summary:\s*',                   # SMJ section labels (text kept)
     r'Copyright of [^.]*?all rights reserved\.?',             # AOM database copyright line
+    r'\b(?:We|I|The authors?)\s+(?:(?:would like to|wish to|want to|gratefully|sincerely|also)\s+)*(?:thank|acknowledge|express (?:our|my|their) (?:appreciation|gratitude|thanks))\b.*$',
 )]
 # INFORMS end sections (MS, OS), removed from the label to the end. Case-sensitive on purpose:
 # "organizational history: ..." in a real abstract must stay.
