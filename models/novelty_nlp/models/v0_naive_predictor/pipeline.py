@@ -14,6 +14,7 @@ RESULTS_ROOT = './results'
 # Retrieval and approximate dating policy for PeerRead's missing submission dates
 TOP_K = 20
 DECAY_PER_YEAR = 0.1
+SCORING_METHOD = 'time_decay_sum'
 DATE_POLICY = 'venue_year_start'
 DOC_TYPE = 'Journal'
 
@@ -114,7 +115,7 @@ def run(args: argparse.Namespace) -> Path:
         if not len(database):
             raise ValueError('No eligible dictionary papers remain.')
         log(f'Dictionary complete: {len(database)} papers.')
-        predictor = NoveltyPredictor(database, args.top_k, args.decay_per_year)
+        predictor = NoveltyPredictor(database, args.top_k, args.decay_per_year, args.scoring_method)
         fields = ['id', 'subset', 'split', 'publication_date', 'reference_date', 'date_source', 'ORIGINALITY',
                   'novelty_score', 'familiarity', 'prior_count', 'status']
         predictions, identifiers, vectors_saved, labels = [], [], [], []
@@ -177,6 +178,7 @@ if __name__ == '__main__':
         parser.add_argument('--' + name.replace('_', '-'), type = Path, default = Path(value))
     parser.add_argument('--top-k', type = int, default = TOP_K)
     parser.add_argument('--decay-per-year', type = float, default = DECAY_PER_YEAR)
+    parser.add_argument('--scoring-method', choices = ('time_decay_sum', 'similarity_sum', 'max_similarity'), default = SCORING_METHOD)
     parser.add_argument('--date-policy', choices = ('venue_year_start', 'require_exact'), default = DATE_POLICY)
     parser.add_argument('--doc-type', default = DOC_TYPE)
     parser.add_argument('--device', default = DEVICE)
