@@ -55,7 +55,7 @@ from utility.logging import log
 
 
 # [Function] Always run dictionary preparation and both downstream approaches
-def run(args: argparse.Namespace) -> Path:
+def run(args: argparse.Namespace, encoder = None, encoder_provenance: dict | None = None, experiment: str | None = None) -> Path:
     if min(args.components, args.hidden, args.epochs, args.repeats) < 1 or args.folds < 2 or not 0 <= args.dropout < 1:
         raise ValueError('Invalid fold, architecture or training settings.')
     if not all(np.isfinite(value) and value > 0 for value in (args.ridge_alpha, args.learning_rate, args.weight_decay)):
@@ -65,13 +65,14 @@ def run(args: argparse.Namespace) -> Path:
     if args.seed < 0:
         raise ValueError('Seed must be non-negative.')
     started = time.monotonic()
-    out = create_run(args.results_root, 'v0_naive_emb_predictor')
+    out = create_run(args.results_root, 'v0_naive_emb_predictor', experiment)
     write_json(out / 'run_config.json', {**vars(args), 'torch_version': str(torch.__version__),
+                                        'encoder': encoder_provenance or {'name': 'OpenAlex tagger V3'},
                                         'architecture': 'Shared PCA; ridge over flattened chronological neighbours plus query, GRU over neighbours then query.',
                                         'protocol': 'Repeated manuscript-grouped venue-stratified CV; training-only PCA/scaling; fixed hyperparameters and epochs.',
                                         'time_features': 'Chronological ordering only. No explicit age or query-year input.',
                                         'date_note': 'Venue-year start is an approximate cutoff, not a known submission date.'})
-    query, neighbours, mask, rows = build(args, out)
+    query, neighbours, mask, rows = build(args, out, encoder = encoder, encoder_provenance = encoder_provenance)
     y = rows['ORIGINALITY'].to_numpy(dtype = float)
     assignments = make_folds(rows, args.folds, args.repeats, args.seed)
     assignments.to_csv(out / 'folds.csv', index = False)

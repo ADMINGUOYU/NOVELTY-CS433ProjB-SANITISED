@@ -43,7 +43,7 @@ from utility.packer import file_digest
 
 
 # [Function] Build an independent dictionary and retain the actual neighbour vectors
-def build(args: argparse.Namespace, out: Path) -> tuple[np.ndarray, np.ndarray, np.ndarray, pd.DataFrame]:
+def build(args: argparse.Namespace, out: Path, encoder = None, encoder_provenance: dict | None = None) -> tuple[np.ndarray, np.ndarray, np.ndarray, pd.DataFrame]:
     """
     Return query embeddings, padded neighbour embeddings, valid-neighbour masks and manuscript rows.
     """
@@ -65,12 +65,18 @@ def build(args: argparse.Namespace, out: Path) -> tuple[np.ndarray, np.ndarray, 
             row['date_source'] = 'venue_year_start_approximation'
         else:
             raise ValueError(f'Exact date missing for {row["id"]}.')
+    # An injected encoder supplies both corpus and query vectors in one embedding space.
+    if encoder is None:
+        encoder = Encoder(args.encoder_assets, device = args.device, doc_type = args.doc_type)
+        encoder_provenance = {'encoder_assets': str(args.encoder_assets),
+                              'encoder_sha256': file_digest(args.encoder_assets / 'encoder.pt'),
+                              'vocabulary_sha256': file_digest(args.encoder_assets / 'vocabulary.json')}
+    elif not encoder_provenance:
+        raise ValueError('A replacement encoder requires provenance.')
     write_json(out / 'input_provenance.json', {
-        'corpus': str(args.corpus), 'submissions': str(args.submissions), 'encoder_assets': str(args.encoder_assets),
+        'corpus': str(args.corpus), 'submissions': str(args.submissions),
         'corpus_sha256': file_digest(args.corpus), 'submissions_sha256': file_digest(args.submissions),
-        'encoder_sha256': file_digest(args.encoder_assets / 'encoder.pt'),
-        'vocabulary_sha256': file_digest(args.encoder_assets / 'vocabulary.json')})
-    encoder = Encoder(args.encoder_assets, device = args.device, doc_type = args.doc_type)
+        **encoder_provenance})
     counts, seen = Counter(), set()
     queries, contexts, masks, identities, dates, similarities, ages, metadata = [], [], [], [], [], [], [], []
     with Database(out / 'reference_database.sqlite', chunk_size = args.chunk_size) as database, \
@@ -78,7 +84,8 @@ def build(args: argparse.Namespace, out: Path) -> tuple[np.ndarray, np.ndarray, 
         writer = csv.writer(excluded)
         writer.writerow(['source', 'id', 'reason'])
         database.set_metadata('public_only', True)
-        database.set_metadata('encoder_sha256', file_digest(args.encoder_assets / 'encoder.pt'))
+        for name, value in encoder_provenance.items():
+            database.set_metadata(name, value)
         # Exclude every known query title, including held-out manuscripts, without using ratings.
         for batch_number, batch in enumerate(OpenAlexDataset(args.corpus).batches(args.batch_size), start = 1):
             eligible = []
@@ -151,7 +158,7 @@ def build(args: argparse.Namespace, out: Path) -> tuple[np.ndarray, np.ndarray, 
     query_array, context_array, mask_array = np.stack(queries), np.stack(contexts), np.stack(masks)
     rows = pd.DataFrame(metadata)
     rows.to_csv(out / 'manuscripts.csv', index = False)
-    # Store original 1024-dimensional vectors, alignment and temporal evidence for future comparisons.
+    # Store original encoder vectors, alignment and temporal evidence for future comparisons.
     np.savez_compressed(out / 'retrieved_embeddings.npz', id = rows['id'].to_numpy(dtype = str),
                         query = query_array, neighbours = context_array, mask = mask_array,
                         neighbour_id = np.asarray(identities), publication_date = np.asarray(dates),
