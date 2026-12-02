@@ -1,11 +1,11 @@
 # file: pipeline_specter2.py
-# Build a SPECTER2-base dictionary, retrieve context and evaluate ridge and GRU
+# Build a SPECTER2-base dictionary, retrieve context and evaluate ridge and LSTM
 # run with `python -m models.novelty_nlp.models.v0_naive_emb_predictor.experiments.pipeline_specter2`
 
 from __future__ import annotations
 
 # [SETUP] ====================================
-# Data, OpenAlex weights and output locations
+# Source datasets, weight cache and output locations
 SUBMISSIONS = './data/novelty_nlp/peerread/submissions.csv'
 CORPUS = './data/novelty_nlp/openalex_dataset/works.csv'
 CACHE_ROOT = './data/novelty_nlp/cache'
@@ -22,6 +22,7 @@ BATCH_SIZE = 8
 TOP_K = 10
 DATE_POLICY = 'venue_year_start'
 CHUNK_SIZE = 256
+RECURRENT = 'lstm'
 HIDDEN = 16
 DROPOUT = 0.2
 EPOCHS = 150
@@ -103,13 +104,14 @@ def run(args: argparse.Namespace) -> Path:
                   'model_commit': model_sha, 'dimension': encoder.dimension, 'max_length': args.max_length,
                   'pooling': 'CLS', 'text_recipe': 'title + SEP + abstract',
                   'transformers_version': transformers.__version__, 'huggingface_hub_version': huggingface_hub.__version__}
-    log('Building the dictionary and encoding submissions with SPECTER2-base; then evaluating ridge and GRU.')
-    return run_pipeline(args, encoder = encoder, encoder_provenance = provenance, experiment = 'specter2')
+    log(f'Building the dictionary and encoding submissions with SPECTER2-base; then evaluating ridge and {args.recurrent.upper()}.')
+    return run_pipeline(args, encoder = encoder, encoder_provenance = provenance, experiment = 'specter2', recurrent = args.recurrent)
 
 
 # [Main] One launch builds the dictionary and evaluates both downstream models
 if __name__ == '__main__':
-    parser = argparse.ArgumentParser(description = 'Run dictionary retrieval, ridge and GRU using SPECTER2-base throughout.')
+    parser = argparse.ArgumentParser(description = 'Run dictionary retrieval, ridge and LSTM using SPECTER2-base throughout.')
+    parser.add_argument('--recurrent', choices = ('gru', 'lstm'), default = RECURRENT)
     for name, value in [('corpus', CORPUS), ('submissions', SUBMISSIONS), ('cache_root', CACHE_ROOT), ('results_root', RESULTS_ROOT)]:
         parser.add_argument('--' + name.replace('_', '-'), type = Path, default = Path(value))
     for name, value in [('model_id', MODEL_ID), ('model_revision', MODEL_REVISION), ('max_length', MAX_LENGTH),

@@ -55,7 +55,9 @@ from utility.logging import log
 
 
 # [Function] Always run dictionary preparation and both downstream approaches
-def run(args: argparse.Namespace, encoder = None, encoder_provenance: dict | None = None, experiment: str | None = None) -> Path:
+def run(args: argparse.Namespace, encoder = None, encoder_provenance: dict | None = None, experiment: str | None = None, recurrent: str = 'gru') -> Path:
+    if recurrent not in ('gru', 'lstm'):
+        raise ValueError('The recurrent network must be gru or lstm.')
     if min(args.components, args.hidden, args.epochs, args.repeats) < 1 or args.folds < 2 or not 0 <= args.dropout < 1:
         raise ValueError('Invalid fold, architecture or training settings.')
     if not all(np.isfinite(value) and value > 0 for value in (args.ridge_alpha, args.learning_rate, args.weight_decay)):
@@ -68,7 +70,8 @@ def run(args: argparse.Namespace, encoder = None, encoder_provenance: dict | Non
     out = create_run(args.results_root, 'v0_naive_emb_predictor', experiment)
     write_json(out / 'run_config.json', {**vars(args), 'torch_version': str(torch.__version__),
                                         'encoder': encoder_provenance or {'name': 'OpenAlex tagger V3'},
-                                        'architecture': 'Shared PCA; ridge over flattened chronological neighbours plus query, GRU over neighbours then query.',
+                                        'recurrent': recurrent,
+                                        'architecture': f'Shared PCA; ridge over flattened chronological neighbours plus query, {recurrent.upper()} over neighbours then query.',
                                         'protocol': 'Repeated manuscript-grouped venue-stratified CV; training-only PCA/scaling; fixed hyperparameters and epochs.',
                                         'time_features': 'Chronological ordering only. No explicit age or query-year input.',
                                         'date_note': 'Venue-year start is an approximate cutoff, not a known submission date.'})
@@ -103,9 +106,9 @@ def run(args: argparse.Namespace, encoder = None, encoder_provenance: dict | Non
             ridge = Ridge(alpha = args.ridge_alpha).fit(features[train], target)
             query_ridge = Ridge(alpha = args.ridge_alpha).fit(projected_query[train], target)
 
-            # The GRU sees the same reduced embeddings, ending with the query; no ratings enter inputs.
+            # The recurrent network sees the same reduced embeddings, ending with the query; no ratings enter inputs.
             torch.manual_seed(args.seed + repeat * args.folds + fold)
-            model = SequenceRegressor(dimension, args.hidden, args.dropout).to(args.device)
+            model = SequenceRegressor(dimension, args.hidden, args.dropout, recurrent = recurrent).to(args.device)
             optimiser = torch.optim.AdamW(model.parameters(), lr = args.learning_rate, weight_decay = args.weight_decay)
             training_context = torch.from_numpy(projected_context[train]).to(args.device)
             training_query = torch.from_numpy(projected_query[train]).to(args.device)
@@ -129,7 +132,7 @@ def run(args: argparse.Namespace, encoder = None, encoder_provenance: dict | Non
             estimates = {'training_mean': np.full(len(test), target_mean),
                          'query_ridge': query_ridge.predict(projected_query[test]) * target_scale + target_mean,
                          'context_ridge': ridge.predict(features[test]) * target_scale + target_mean,
-                         'context_gru': neural}
+                         f'context_{recurrent}': neural}
             for method, values in estimates.items():
                 if not np.isfinite(values).all():
                     raise ValueError(f'Non-finite predictions from {method}.')
@@ -146,10 +149,10 @@ def run(args: argparse.Namespace, encoder = None, encoder_provenance: dict | Non
                                 ridge_coef = ridge.coef_, ridge_intercept = ridge.intercept_,
                                 query_ridge_coef = query_ridge.coef_, query_ridge_intercept = query_ridge.intercept_,
                                 train_indices = train, test_indices = test)
-            torch.save({name: value.detach().cpu() for name, value in model.state_dict().items()}, checkpoint / 'gru.pt')
+            torch.save({name: value.detach().cpu() for name, value in model.state_dict().items()}, checkpoint / f'{recurrent}.pt')
             write_json(checkpoint / 'model_config.json', {'dimension': dimension, 'hidden': args.hidden, 'dropout': args.dropout,
-                                                         'top_k': args.top_k, 'training_unique_tokens': len(tokens)})
-            log(f'Repeat {repeat + 1}/{args.repeats}, fold {fold + 1}/{args.folds}: ridge and GRU evaluated on {len(test)} held-out papers.')
+                                                         'recurrent': recurrent, 'top_k': args.top_k, 'training_unique_tokens': len(tokens)})
+            log(f'Repeat {repeat + 1}/{args.repeats}, fold {fold + 1}/{args.folds}: ridge and {recurrent.upper()} evaluated on {len(test)} held-out papers.')
     table = pd.DataFrame(predictions)
     table.to_csv(out / 'predictions.csv', index = False)
     pd.DataFrame(losses).to_csv(out / 'training_losses.csv', index = False)
@@ -164,17 +167,17 @@ def run(args: argparse.Namespace, encoder = None, encoder_provenance: dict | Non
     aggregate.to_csv(out / 'metrics_across_repeats.csv')
     # Pair each model's errors with the mean baseline on identical held-out manuscripts.
     paired = table.pivot(index = ['repeat', 'id', 'ORIGINALITY'], columns = 'method', values = 'prediction').reset_index()
-    for method in ('query_ridge', 'context_ridge', 'context_gru'):
+    for method in ('query_ridge', 'context_ridge', f'context_{recurrent}'):
         paired[method + '_absolute_error_difference'] = (paired[method] - paired['ORIGINALITY']).abs() - (paired['training_mean'] - paired['ORIGINALITY']).abs()
     paired.to_csv(out / 'paired_predictions.csv', index = False)
     fig, axes = plt.subplots(1, 2, figsize = (10, 4), layout = 'constrained')
     overall = summary[summary['group'] == 'all']
-    names = ('training_mean', 'query_ridge', 'context_ridge', 'context_gru')
+    names = ('training_mean', 'query_ridge', 'context_ridge', f'context_{recurrent}')
     for ax, metric in zip(axes, ('mae', 'spearman')):
         for index, method in enumerate(names):
             values = overall[overall['method'] == method][metric]
             ax.scatter(np.full(len(values), index), values)
-        ax.set_xticks(range(len(names)), ['Mean', 'Query ridge', 'Context ridge', 'Context GRU'], rotation = 20)
+        ax.set_xticks(range(len(names)), ['Mean', 'Query ridge', 'Context ridge', f'Context {recurrent.upper()}'], rotation = 20)
         ax.set(ylabel = metric.upper() if metric == 'mae' else 'Spearman correlation', title = 'Out-of-fold predictions')
     fig.savefig(out / 'comparison.png', dpi = 180)
     plt.close(fig)

@@ -1,6 +1,6 @@
 #!/bin/bash
 # file: run_specter2.sh
-# Build the SPECTER2-base dictionary and evaluate ridge and GRU in the active Conda environment
+# Build the SPECTER2-base dictionary and evaluate ridge and LSTM in the active Conda environment
 
 set -euo pipefail
 
@@ -25,6 +25,7 @@ REPEATS="3"
 SEED="433"
 COMPONENTS="32"
 RIDGE_ALPHA="100.0"
+RECURRENT="lstm"
 HIDDEN="16"
 DROPOUT="0.2"
 EPOCHS="150"
@@ -51,4 +52,4 @@ exec "$PYTHON" -m models.novelty_nlp.models.v0_naive_emb_predictor.experiments.p
     --max-length "$MAX_LENGTH" --device "$DEVICE" --batch-size "$BATCH_SIZE" \
     --folds "$FOLDS" --repeats "$REPEATS" --seed "$SEED" --components "$COMPONENTS" --ridge-alpha "$RIDGE_ALPHA" \
     --top-k "$TOP_K" --date-policy "$DATE_POLICY" --chunk-size "$CHUNK_SIZE" \
-    --hidden "$HIDDEN" --dropout "$DROPOUT" --epochs "$EPOCHS" --learning-rate "$LEARNING_RATE" --weight-decay "$WEIGHT_DECAY"
+    --recurrent "$RECURRENT" --hidden "$HIDDEN" --dropout "$DROPOUT" --epochs "$EPOCHS" --learning-rate "$LEARNING_RATE" --weight-decay "$WEIGHT_DECAY"

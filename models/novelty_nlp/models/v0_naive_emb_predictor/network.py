@@ -13,12 +13,19 @@ from torch.nn.utils.rnn import pack_padded_sequence
 class SequenceRegressor(nn.Module):
 
     """
-    A single small GRU over shared PCA coordinates; padding never enters the recurrence.
+    A single small GRU or LSTM over shared PCA coordinates; padding never enters the recurrence.
     """
 
-    def __init__(self, dimension: int, hidden: int = 16, dropout: float = 0.2) -> None:
+    def __init__(self, dimension: int, hidden: int = 16, dropout: float = 0.2, recurrent: str = 'gru') -> None:
         super().__init__()
-        self.gru = nn.GRU(dimension, hidden, batch_first = True)
+        if recurrent not in ('gru', 'lstm'):
+            raise ValueError('The recurrent network must be gru or lstm.')
+        self.recurrent = recurrent
+        # Keep the original GRU state keys compatible with existing checkpoints.
+        if recurrent == 'gru':
+            self.gru = nn.GRU(dimension, hidden, batch_first = True)
+        else:
+            self.lstm = nn.LSTM(dimension, hidden, batch_first = True)
         self.head = nn.Sequential(nn.Dropout(dropout), nn.Linear(hidden, 1))
 
     def forward(self, neighbours: Tensor, query: Tensor, mask: Tensor) -> Tensor:
@@ -34,5 +41,9 @@ class SequenceRegressor(nn.Module):
         sequence = torch.cat((neighbours, query[:, None, :]), dim = 1).clone()
         sequence[torch.arange(len(query), device = query.device), lengths] = query
         packed = pack_padded_sequence(sequence, (lengths + 1).cpu(), batch_first = True, enforce_sorted = False)
-        _, hidden = self.gru(packed)
+        if self.recurrent == 'gru':
+            _, hidden = self.gru(packed)
+        else:
+            # LSTM returns hidden and cell states; regress from the final hidden state.
+            _, (hidden, _) = self.lstm(packed)
         return self.head(hidden[-1]).squeeze(-1)
