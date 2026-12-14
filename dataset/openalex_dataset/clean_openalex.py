@@ -27,8 +27,8 @@ from utility.logging import log
 
 # Publisher text appended to abstracts (not written by the authors)
 BOILERPLATE = [re.compile(pattern, re.I) for pattern in (
-    r'This work is licensed under a Creative Commons.*$',    # OS licence text, to the end
-    r'(?:Copyright\s*)?©.*$',                                 # Wiley / INFORMS copyright, to the end
+    r'This work is licensed under a Creative Commons.*$',     # OS licence text, to the end
+    r'(?:Copyright\s*)?\u00a9.*$',                            # Wiley / INFORMS copyright, to the end
     r'This paper (?:was|has been) accepted (?:by|for) .*$',   # MS editor + department, to the end (names
                                                               # like "Mary E. Barth" contain dots)
     r'[^.]*supplemental material[^.]*?https?://\S+\s*\.?',    # MS data / appendix links
@@ -39,7 +39,7 @@ BOILERPLATE = [re.compile(pattern, re.I) for pattern in (
 )]
 # INFORMS end sections (MS, OS), removed from the label to the end. Case-sensitive on purpose:
 # "organizational history: ..." in a real abstract must stay.
-TAIL_SECTIONS = re.compile(r'\b(?:History|Funding|Conflict of Interest Statement|Open Access Statement'
+TAIL_SECTIONS = re.compile(r'\b(?:History|Funding|Acknowledgements?|Acknowledgments?|Conflict of Interest Statement|Open Access Statement'
                            r'|Data Ethics & Reproducibility Note|Supplemental Material): .*$')
 # Editor notes, announcements and lists that OpenAlex types as "article"
 EDITOR_NOTES = re.compile(r"^(?:editor'?s'? comments|from the (?:managing )?editors?\b"
@@ -86,8 +86,8 @@ def clean(source: Path, output: Path, last_date: str = LAST_DATE) -> None:
         raise FileExistsError(output)
     removed = Counter()
 
-    # Pass 1: apply the filters and choose one record per (journal, title, year, abstract start).
-    # The abstract start keeps recurring column titles (e.g. AMR "Dialogue") apart.
+    # Pass 1: choose one record per (journal, normalised title, year, full normalised abstract).
+    # Full abstracts preserve distinct papers sharing a title and opening paragraph.
     total, best, log_rows, passed = 0, {}, [], []
     for row in CSVDataset(source):
         total += 1
@@ -101,7 +101,7 @@ def clean(source: Path, output: Path, last_date: str = LAST_DATE) -> None:
             continue
         passed.append(info)
         key = (row['journal'], re.sub(r'[^a-z0-9]+', ' ', row['title'].lower()).strip(),
-               row['publication_date'][:4], re.sub(r'[^a-z0-9]+', '', row['abstract'].lower())[:100])
+               row['publication_date'][:4], re.sub(r'[^a-z0-9]+', '', row['abstract'].lower()))
         rank = int((work.get('doi') or '').startswith(SECONDARY_DOI))
         if key not in best or rank < best[key][0]:
             best[key] = (rank, row['openalex_id'])
@@ -127,6 +127,7 @@ def clean(source: Path, output: Path, last_date: str = LAST_DATE) -> None:
              'no_abstract', 'after_last_date', 'duplicate']
     removed = {reason: removed[reason] for reason in order}
     summary = {'source': source.name, 'last_date': last_date, 'keep_types': list(KEEP_TYPES),
+               'deduplication': ['journal', 'normalised_title', 'year', 'normalised_full_abstract'],
                'input_records': total, 'removed': removed, 'kept_records': len(keep)}
     output.with_suffix('.meta.json').write_text(json.dumps(summary, indent = 2) + '\n')
     # One row per removed record and its reason (small; used for checks and plots)
