@@ -3,3 +3,10 @@
 -r requirements.txt
 # CPU conversion baseline for Linux / Python 3.10-3.13, compatible with the shared NumPy pin
 tensorflow-cpu==2.20.0
+# Optional CPU-only alternative for machines without a CUDA GPU.
+# --extra-index-url https://download.pytorch.org/whl/cpu
+# torch==2.6.0+cpu
+# Use the CUDA 12.6 build by default for local GPU conversion.
+# NOTE: comment this out if you do not plan to run torch conversion and torch backed models
+--extra-index-url https://download.pytorch.org/whl/cu126
+torch==2.6.0+cu126
