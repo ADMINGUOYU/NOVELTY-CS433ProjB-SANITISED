@@ -8,8 +8,9 @@ set -euo pipefail
 PYTHON="python"
 ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../../../../.." && pwd)"
 # Use a completed OpenAlex run at ./results/novelty_nlp/v0_naive_emb_predictor/<your run>
-# or a SPECTER2 run below; both provide embeddings, retrieved neighbours, dates and folds
-SOURCE_RUN="./results/novelty_nlp/v0_naive_emb_predictor/experiments/specter2/<your run>"
+# or a SPECTER2/SBERT run; all provide embeddings, retrieved neighbours, dates and folds
+# SBERT: ./results/novelty_nlp/v0_naive_emb_predictor/experiments/sbert/<your run>
+SOURCE_RUN="./results/novelty_nlp/v0_naive_emb_predictor/<your run>"
 SUBMISSIONS="./data/novelty_nlp/peerread/submissions.csv"
 RESULTS_ROOT="./results"
 
