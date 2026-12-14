@@ -20,22 +20,16 @@ SENTENCE_MODEL = 'sentence-transformers/all-mpnet-base-v2'
 # YOU DON'T NEED TO CHANGE THIS
 RESULTS_ROOT = './results'
 
-# [FOR REMOTE] dictionary (knowledge-base) retrieval top-k TODO: do not inherit on remote
-TOP_K = 10
-
-# [FOR REMOTE] minimum prior context for each submission to be eligible for retrieval TODO: do not inherit on remote
-MIN_PRIOR = 50
-
 # [FOR LOCAL] dataset batch size
 BATCH_SIZE = 32
 
-# [FOR LOCAL and REMOTE] chunk size for database writes TODO: do not inherit on remote
+# [FOR LOCAL] chunk size for database writes
 CHUNK_SIZE = 256
 
 # [FOR LOCAL] device to run the encoder on (cpu or cuda)
 DEVICE = 'cuda'
 
-# [FOR LOACL] HF / transformers model cache directory
+# [FOR LOCAL] HF / transformers model cache directory
 CACHE_PATH = './data/cache'
 # ============================================
 
@@ -62,8 +56,8 @@ def run(args: argparse.Namespace) -> Path:
     root = Path(__file__).resolve().parents[2]
     if args.encoder not in ('openalex_tagger_v3', 'sentence_transformers'):
         raise ValueError('Encoder must be openalex_tagger_v3 or sentence_transformers.')
-    if not 1 <= args.top_k <= 10000 or args.min_prior < 1 or min(args.batch_size, args.chunk_size) < 1:
-        raise ValueError('Invalid retrieval, minimum-prior or batching setting.')
+    if min(args.batch_size, args.chunk_size) < 1:
+        raise ValueError('Batch and database chunk sizes must be positive.')
     corpus = args.corpus.resolve()
     if not corpus.is_file():
         raise FileNotFoundError(corpus)
@@ -74,7 +68,7 @@ def run(args: argparse.Namespace) -> Path:
     encoder_relative = 'data/v5_emb_predictor_with_time/encoder'
     database_relative = 'data/reference_database/embeddings.sqlite'
     corpus_relative = 'data/openalex_dataset/works.csv'
-    cache = root / args.cache
+    cache = root / args.cache / 'hub'
     source_assets = args.openalex_assets.resolve()
     if args.encoder == 'openalex_tagger_v3' and not (source_assets / 'encoder.pt').is_file():
         raise FileNotFoundError(f'Converted OpenAlex Torch weights are missing from {source_assets}.')
@@ -182,9 +176,7 @@ def run(args: argparse.Namespace) -> Path:
 
     # [POST-RUN-PACKING]
     # Store settings needed by the remote process and build its offline dependency wheels
-    configuration = {'encoder': encoder_info, 'database': database_relative, 'top_k': args.top_k,
-                     'min_prior': args.min_prior, 'chunk_size': args.chunk_size,
-                     'date_policy': 'submission-year start; only strictly earlier public papers are eligible',
+    configuration = {'encoder': encoder_info, 'database': database_relative,
                      'corpus': corpus_relative}
     write_json(output / 'run_config.json', configuration)
     write_json(output / 'dictionary_report.json', {**counts, 'elapsed_seconds': time.monotonic() - started})
@@ -220,8 +212,6 @@ if __name__ == '__main__':
     parser.add_argument('--openalex-assets', type = Path, default = Path(OPENALEX_ASSETS))
     parser.add_argument('--sentence-model', default = SENTENCE_MODEL)
     parser.add_argument('--results-root', type = Path, default = Path(RESULTS_ROOT))
-    parser.add_argument('--top-k', type = int, default = TOP_K)
-    parser.add_argument('--min-prior', type = int, default = MIN_PRIOR)
     parser.add_argument('--batch-size', type = int, default = BATCH_SIZE)
     parser.add_argument('--chunk-size', type = int, default = CHUNK_SIZE)
     parser.add_argument('--device', default = DEVICE)
