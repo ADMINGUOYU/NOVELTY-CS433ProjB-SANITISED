@@ -123,4 +123,35 @@ python -m pretrained_models.openalex_tagger_v3.convert_openalex_tagger_v3_torch
 <!-- Training -->
 ## 🔥 Training + 📊 Evaluating
 
-<!-- TODO -->
+> [!TIP]
+> For our <span style="font-variant: small-caps;">Novelty</span> experiments, as they are run/evaluated on the remote (where the un-publish dataset is only available), we divided our pipeline into two parts: local and remote. \
+> The local part is to prepare the data and features, and the remote part is to train and evaluate the model. \
+> The locals, namely `pipeline.py` and `run.sh` pair under each package; and The remotes, namely `remote_pipeline.py` and `remote_run.sh` pair under each package. \
+> Our local pipeline will help packing all required data/features/code inside the run result's artifacts (results under `./results/<model name>/local/run_<timestamp>`). The run artifacts is actually a mini-repo (similar structure to the current repo but only contains required files). The `./results/<model name>/local/run_<timestamp>` folder is meant to be copied to the remote and run directly. \
+> More about pipeline packing? Refer to `./utility/packer.py` or any of the `pipeline.py` script under each package.
+
+> [!IMPORTANT]
+> As the remote dataset is unavailable, one might not be able to actually run the remote pipeline, but you can still run the local pipeline to prepare the data/features and pack the artifacts. \
+> Or if one wants to experiment the whole experiment, one can refer to the NLP package, which is fully local and can be run without any remote dataset. (consult the `README.md` in `./models/novelty_nlp` for more details)
+
+To run the local pipeline (take `models/v0_naive_predictor` as an example). Configure the parameters and settings in `models/v0_naive_predictor/run.sh` and run:
+
+```bash
+bash models/v0_naive_predictor/run.sh
+```
+
+The run will generate a `./results/v0_naive_predictor/local/run_<timestamp>` folder, which contains all the artifacts for the remote pipeline. Copy the folder to remote, configure `run_<timestamp>/models/v0_naive_predictor/remote_run.sh` (`SUBMISSIONS`, `TEXTS` to the private dataset's csv files, if available), and run:
+
+```bash
+# change directory (if you have not done so)
+cd path/to/run_<timestamp>
+# run the remote pipeline (contains automatically environment setup and requirements installation, OR you can do it manually)
+bash models/v0_naive_predictor/remote_run.sh
+```
+
+> [!NOTE]
+> The private dataset also includes reviews (`rev_scoresheet.csv`). `models/v3_emb_predictor` and `models/v5_emb_predictor_with_time` require this file; configure `REVIEWS` in their `remote_run.sh` alongside `SUBMISSIONS` and `TEXTS`.
+
+The results will be saved in `./results/v0_naive_predictor/remote/run_<timestamp>` folder.
+
+Optionally, if a model package has `experiments` directory, you can run those on their targeted machine (local or remote). They have their own run scripts (bash) and will generate results under `./results/<model name>/experiments/<experiment name>/run_<timestamp>` folder.
