@@ -3,7 +3,8 @@ Novelty (Expert) system (EPFL CS-433 Project B)
 
 <!-- Overview -->
 ## 🗺️ Overview
-<!-- TODO brief description -->
+
+We explore paper novelty prediction by comparing submissions with earlier literature from six management journals on OpenAlex. We test embedding similarity baselines and learned models with explicit temporal embeddings against human novelty ratings.
 
 
 <!-- Setup -->
@@ -155,3 +156,13 @@ bash models/v0_naive_predictor/remote_run.sh
 The results will be saved in `./results/v0_naive_predictor/remote/run_<timestamp>` folder.
 
 Optionally, if a model package has `experiments` directory, you can run those on their targeted machine (local or remote). They have their own run scripts (bash) and will generate results under `./results/<model name>/experiments/<experiment name>/run_<timestamp>` folder.
+
+
+## 📦 Model Packages
+
+| Package | What it does |
+| --- | --- |
+| [v0_naive_predictor](models/v0_naive_predictor) | Retrieves earlier papers using OpenAlex embeddings and combines cosine similarity with time decay into an uncalibrated novelty index. Serves as a demonstration of the local-to-remote pipeline. |
+| [v0_correlation_predictor](models/v0_correlation_predictor) | Averages Pearson correlations across embedding coordinates between a submission and papers published before its submission year. Measures similarity to prior literature without learning a novelty rating. |
+| [v3_emb_predictor](models/v3_emb_predictor) | Tests similarity, time decay and optional citation measures against novelty ratings using SBERT or OpenAlex embeddings. Includes reviewer agreement, grouped regression and ridge benchmarks. |
+| [v5_emb_predictor_with_time](models/v5_emb_predictor_with_time) | Learns novelty ratings from a submission and its retrieved context using SBERT or OpenAlex embeddings. Tests transformer models with absolute and relative time embeddings. |
