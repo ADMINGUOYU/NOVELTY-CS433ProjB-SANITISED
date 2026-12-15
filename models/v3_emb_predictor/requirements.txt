@@ -1,0 +1,12 @@
+# Local model dependencies extend the shared project requirements
+-r ../../requirements.txt
+# Optional CPU-only alternative for machines without a CUDA GPU.
+# --extra-index-url https://download.pytorch.org/whl/cpu
+# torch==2.6.0+cpu
+# Use the CUDA 12.6 build by default for local GPU conversion.
+--extra-index-url https://download.pytorch.org/whl/cu126
+torch==2.6.0+cu126
+sentence-transformers==5.1.2
+scikit-learn
+scipy
+matplotlib
