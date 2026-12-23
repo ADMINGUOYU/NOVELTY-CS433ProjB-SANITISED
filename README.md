@@ -1,5 +1,6 @@
 # NOVELTY-CS433ProjB
-Novelty (Expert) system (EPFL CS-433 Project B)
+Novelty (Expert) system (EPFL CS-433 Project B) \
+_Data / Code sanitised version (for public release)_
 
 <!-- Overview -->
 ## 🗺️ Overview
