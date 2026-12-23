@@ -1,0 +1,17 @@
+pretrained_models/__init__.py
+pretrained_models/openalex_tagger_v3/__init__.py
+pretrained_models/openalex_tagger_v3/model.py
+pretrained_models/openalex_tagger_v3/model_torch.py
+# Repository-relative sources retained in each portable v5 run
+models/__init__.py
+models/v5_emb_predictor_with_time
+dataset/__init__.py
+dataset/dataset.py
+dataset/submissions
+utility/__init__.py
+utility/database.py
+utility/dates.py
+utility/environment_helper.sh
+utility/logging.py
+utility/packer.py
+data/data_reference/demo_remote.csv

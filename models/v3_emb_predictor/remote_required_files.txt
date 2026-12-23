@@ -1,0 +1,18 @@
+# Shared requirements for the copied local launcher
+requirements.txt
+pretrained_models/__init__.py
+pretrained_models/openalex_tagger_v3/__init__.py
+pretrained_models/openalex_tagger_v3/model_torch.py
+# Repository-relative sources retained in each portable v3 run
+models/__init__.py
+models/v3_emb_predictor
+dataset/__init__.py
+dataset/dataset.py
+dataset/submissions
+utility/__init__.py
+utility/database.py
+utility/dates.py
+utility/environment_helper.sh
+utility/logging.py
+utility/packer.py
+data/data_reference/demo_remote.csv
